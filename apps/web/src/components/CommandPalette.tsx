@@ -67,6 +67,7 @@ import {
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  KanbanSquareIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -2031,6 +2032,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:ace",
+    searchTerms: ["ace", "workspace", "kanban", "board", "sprint", "backlog", "task", "product"],
+    title: gt`Open ACE workspace`,
+    icon: <KanbanSquareIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/ace" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

@@ -56,6 +56,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // A tracker credential and a project's binding are settings, saved under the same grant.
   [WS_METHODS.issueTrackersConnect]: AuthSettingsWriteScope,
   [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,
+  // The ACE key is a credential saved on the server; writes change ACE as the key's user.
+  [WS_METHODS.aceSetConfig]: AuthSettingsWriteScope,
+  [WS_METHODS.aceClearConfig]: AuthSettingsWriteScope,
+  [WS_METHODS.aceWrite]: AuthOrchestrationOperateScope,
   // Writing a guide runs a model on this environment's providers, which reading one does not.
   [WS_METHODS.pullRequestsGenerateReviewGuide]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsCreateFromThread]: AuthOrchestrationOperateScope,
