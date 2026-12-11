@@ -1,0 +1,82 @@
+# Unsigned Windows desktop installer for this fork, for personal use.
+# Run it from the Actions tab (Run workflow), then download the
+# `t3code-windows-x64` artifact from the run page. The artifact expires after
+# one day and is never published as a release, because builds that keep the
+# upstream branding must not be redistributed (see TRADEMARK.md).
+name: Build Windows desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows x64 installer
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Add Rust target
+        shell: pwsh
+        run: |
+          rustup target add x86_64-pc-windows-msvc
+          cargo --version
+
+      # The build script requires MSVC's Spectre-mitigated libraries. Add the
+      # component when the runner image lacks it.
+      - name: Ensure MSVC Spectre libraries
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $toolset = Get-ChildItem (Join-Path $install 'VC\Tools\MSVC') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+          if (Test-Path (Join-Path $toolset.FullName 'lib\spectre\x64')) {
+            Write-Host "Spectre libraries present in $($toolset.FullName)"
+            exit 0
+          }
+          Write-Host "Installing Spectre libraries into $install"
+          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vs_installer.exe'
+          $proc = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+            'modify', '--installPath', "`"$install`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre',
+            '--quiet', '--norestart', '--nocache'
+          )
+          if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) { exit $proc.ExitCode }
+
+      - name: Install dependencies
+        run: vp install
+
+      - name: Build installer
+        run: vp run dist:desktop:win:x64 --verbose
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: t3code-windows-x64
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/*.yml
+          if-no-files-found: error
+          retention-days: 1
