@@ -68,7 +68,27 @@ jobs:
         run: vp install
 
       - name: Build installer
-        run: vp run dist:desktop:win:x64 --verbose
+        run: vp run dist:desktop:win:x64 --verbose --keep-stage
+
+      # The build caps the unpacked payload's file count. List it on failure
+      # so the files over the cap are visible in the log.
+      - name: List packaged payload
+        if: failure()
+        shell: pwsh
+        run: |
+          $stages = Get-ChildItem $env:TEMP -Directory -Filter 't3code-desktop-win-stage-*' -ErrorAction SilentlyContinue
+          foreach ($stage in $stages) {
+            $root = Join-Path $stage.FullName 'app\dist\win-unpacked'
+            if (!(Test-Path $root)) { continue }
+            $files = Get-ChildItem $root -Recurse -File
+            Write-Host "== $root ($($files.Count) files)"
+            Write-Host "-- files per directory"
+            $files | Group-Object { $_.DirectoryName.Substring($root.Length) } |
+              Sort-Object Count -Descending |
+              ForEach-Object { Write-Host ("{0,5}  {1}" -f $_.Count, ($_.Name -replace '^$', '\')) }
+            Write-Host "-- all files"
+            $files | ForEach-Object { Write-Host $_.FullName.Substring($root.Length) }
+          }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
