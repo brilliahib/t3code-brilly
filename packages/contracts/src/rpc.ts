@@ -245,6 +245,13 @@ import {
   ThreadIssueKey,
 } from "./issue.ts";
 import {
+  AceReadInput,
+  AceRequestError,
+  AceSetConfigInput,
+  AceStatus,
+  AceWriteInput,
+} from "./ace.ts";
+import {
   GuestShareCreateError,
   GuestShareCreateInput,
   GuestShareCreateResult,
@@ -758,6 +765,13 @@ export const WS_METHODS = {
   issueTrackersList: "issueTrackers.list",
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
+
+  // ACE workspace, over ace-api with the user's key
+  aceStatus: "ace.status",
+  aceSetConfig: "ace.setConfig",
+  aceClearConfig: "ace.clearConfig",
+  aceRead: "ace.read",
+  aceWrite: "ace.write",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1672,6 +1686,42 @@ const WsIssueTrackersBindProjectRpc = Rpc.make(WS_METHODS.issueTrackersBindProje
   payload: IssueTrackerBindProjectInput,
   success: Schema.Void,
   error: IssueTrackerRpcError,
+});
+
+const AceRpcError = Schema.Union([AceRequestError, EnvironmentAuthorizationError]);
+
+/** Connection status; a refused key or an unreachable host is reported in `error`. */
+const WsAceStatusRpc = Rpc.make(WS_METHODS.aceStatus, {
+  payload: Schema.Struct({}),
+  success: AceStatus,
+  error: AceRpcError,
+});
+
+/** Checks the key against ace-api before saving it in the server's secret store. */
+const WsAceSetConfigRpc = Rpc.make(WS_METHODS.aceSetConfig, {
+  payload: AceSetConfigInput,
+  success: AceStatus,
+  error: AceRpcError,
+});
+
+const WsAceClearConfigRpc = Rpc.make(WS_METHODS.aceClearConfig, {
+  payload: Schema.Struct({}),
+  success: AceStatus,
+  error: AceRpcError,
+});
+
+/** One allowlisted ace-api GET; the result is ace-api's data with heavy fields dropped. */
+const WsAceReadRpc = Rpc.make(WS_METHODS.aceRead, {
+  payload: AceReadInput,
+  success: Schema.Unknown,
+  error: AceRpcError,
+});
+
+/** One allowlisted ace-api mutation, never retried. */
+const WsAceWriteRpc = Rpc.make(WS_METHODS.aceWrite, {
+  payload: AceWriteInput,
+  success: Schema.Unknown,
+  error: AceRpcError,
 });
 
 const WsSourceControlLookupRepositoryRpc = Rpc.make(WS_METHODS.sourceControlLookupRepository, {
@@ -2710,6 +2760,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersListRpc,
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
+  WsAceStatusRpc,
+  WsAceSetConfigRpc,
+  WsAceClearConfigRpc,
+  WsAceReadRpc,
+  WsAceWriteRpc,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
